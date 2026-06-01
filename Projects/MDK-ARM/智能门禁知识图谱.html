@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能门禁系统 — 嵌入式开发知识闯关图谱</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+    --green: #4ade80; --orange: #fb923c; --red: #f87171;
+    --purple: #c084fc; --yellow: #facc15; --pink: #f472b6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:var(--bg); color:var(--text); font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+    line-height:1.7; overflow-x:hidden;
+  }
+
+  /* ── header ── */
+  .hero {
+    background:linear-gradient(135deg, #1e293b 0%, #0f172a 50%, #1e1b4b 100%);
+    padding:48px 24px 36px; text-align:center; border-bottom:2px solid var(--border);
+  }
+  .hero h1 { font-size:2.2em; background:linear-gradient(90deg, var(--accent), var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .hero p { color:var(--muted); margin-top:8px; font-size:1.05em; }
+  .stats { display:flex; justify-content:center; gap:32px; margin-top:20px; flex-wrap:wrap; }
+  .stat { text-align:center; }
+  .stat .num { font-size:2em; font-weight:800; color:var(--accent); }
+  .stat .label { font-size:.85em; color:var(--muted); }
+
+  /* ── progress bar ── */
+  .progress-wrap { position:sticky; top:0; z-index:100; background:var(--panel); border-bottom:1px solid var(--border); padding:8px 24px; display:flex; align-items:center; gap:16px; }
+  .progress-bar { flex:1; height:8px; background:var(--border); border-radius:4px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg, var(--accent), var(--green)); width:0%; transition:width .4s; border-radius:4px; }
+  .progress-text { font-size:.85em; color:var(--muted); white-space:nowrap; }
+
+  /* ── mind-map nav ── */
+  .mm-nav { display:flex; flex-wrap:wrap; gap:10px; padding:20px 24px; justify-content:center; }
+  .mm-node {
+    padding:10px 18px; border-radius:20px; font-size:.88em; font-weight:600; cursor:pointer;
+    border:2px solid var(--border); background:var(--panel); color:var(--text);
+    transition:all .25s; user-select:none;
+  }
+  .mm-node:hover { border-color:var(--accent); transform:translateY(-2px); }
+  .mm-node.active { border-color:var(--accent); background:rgba(56,189,248,.12); color:var(--accent); }
+  .mm-node.done { border-color:var(--green); color:var(--green); }
+
+  /* ── main layout ── */
+  .container { max-width:1100px; margin:0 auto; padding:0 20px 60px; }
+
+  /* ── level cards ── */
+  .level { margin-top:28px; border:1px solid var(--border); border-radius:14px; background:var(--panel); overflow:hidden; transition:box-shadow .3s; }
+  .level.unlocked:hover { box-shadow:0 0 24px rgba(56,189,248,.08); }
+  .level.locked { opacity:.45; pointer-events:none; filter:grayscale(.6); }
+  .level-header {
+    padding:18px 24px; cursor:pointer; display:flex; align-items:center; gap:16px;
+    border-bottom:1px solid transparent; transition:background .2s;
+  }
+  .level.unlocked .level-header:hover { background:rgba(255,255,255,.02); }
+  .level-num {
+    width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:1.2em; flex-shrink:0;
+  }
+  .level:not(.locked) .level-num { background:rgba(56,189,248,.15); color:var(--accent); }
+  .level.locked .level-num { background:var(--border); color:var(--muted); }
+  .level-info { flex:1; }
+  .level-info h2 { font-size:1.15em; }
+  .level-info .tags { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+  .tag {
+    font-size:.72em; padding:2px 10px; border-radius:10px;
+    background:rgba(56,189,248,.1); color:var(--accent);
+  }
+  .level-toggle { font-size:1.2em; color:var(--muted); transition:transform .3s; }
+  .level.open .level-toggle { transform:rotate(180deg); }
+  .level.open .level-header { border-bottom-color:var(--border); }
+
+  .level-body { display:none; padding:24px; }
+  .level.open .level-body { display:block; }
+
+  /* ── content blocks ── */
+  .section { margin-bottom:24px; }
+  .section h3 { font-size:1em; color:var(--accent); margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .section h3::before { content:''; width:4px; height:18px; background:var(--accent); border-radius:2px; display:inline-block; }
+  .section p,.section li { color:var(--muted); font-size:.93em; }
+  .section ul { padding-left:20px; }
+  .section li { margin:4px 0; }
+
+  /* code block */
+  .code-block {
+    background:#0f172a; border:1px solid var(--border); border-radius:10px;
+    padding:16px 20px; margin:12px 0; overflow-x:auto; position:relative;
+  }
+  .code-block pre { font-family:'Cascadia Code','Fira Code','JetBrains Mono',Consolas,monospace; font-size:.82em; color:#e2e8f0; white-space:pre; }
+  .code-block .lang-tag { position:absolute; top:8px; right:14px; font-size:.7em; color:var(--muted); }
+  .kw { color:#c084fc; } .fn { color:#38bdf8; } .str { color:#4ade80; }
+  .cmt { color:#64748b; font-style:italic; } .num { color:#fb923c; }
+
+  /* mind-map in card */
+  .mini-map {
+    background:#0f172a; border:1px solid var(--border); border-radius:10px;
+    padding:20px; margin:12px 0; text-align:center; overflow-x:auto;
+  }
+  .mini-map svg text { fill:var(--text); font-size:12px; }
+  .mini-map svg .edge { stroke:var(--border); stroke-width:1.5; fill:none; }
+
+  /* info cards */
+  .info-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px; margin:12px 0; }
+  .info-card { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .info-card h4 { font-size:.9em; margin-bottom:6px; }
+  .info-card p { font-size:.82em; color:var(--muted); }
+
+  /* comparison table */
+  .cmp-table { width:100%; border-collapse:collapse; margin:12px 0; font-size:.85em; }
+  .cmp-table th,.cmp-table td { border:1px solid var(--border); padding:8px 12px; text-align:left; }
+  .cmp-table th { background:#0f172a; color:var(--accent); font-weight:600; }
+  .cmp-table td { color:var(--muted); }
+
+  /* button */
+  .btn {
+    display:inline-block; padding:10px 24px; border-radius:8px; font-weight:600; font-size:.9em;
+    cursor:pointer; border:none; transition:all .2s; text-decoration:none;
+  }
+  .btn-primary { background:var(--accent); color:#0f172a; }
+  .btn-primary:hover { filter:brightness(1.1); }
+  .btn-outline { background:transparent; border:1px solid var(--accent); color:var(--accent); }
+  .btn-outline:hover { background:rgba(56,189,248,.08); }
+
+  /* checkpoint banner */
+  .checkpoint {
+    background:linear-gradient(135deg, rgba(74,222,128,.08), rgba(56,189,248,.08));
+    border:1px solid var(--green); border-radius:10px; padding:16px 20px; margin:16px 0;
+    display:flex; align-items:center; gap:12px;
+  }
+  .checkpoint .icon { font-size:1.8em; }
+  .checkpoint .msg { font-size:.9em; color:var(--green); }
+
+  /* hint box */
+  .hint { background:rgba(250,204,21,.06); border:1px solid var(--yellow); border-radius:8px; padding:12px 16px; margin:10px 0; font-size:.85em; color:var(--yellow); }
+
+  /* task */
+  .task-box { background:rgba(192,132,252,.06); border:1px solid var(--purple); border-radius:8px; padding:14px 18px; margin:10px 0; }
+  .task-box .task-title { font-weight:700; color:var(--purple); margin-bottom:4px; }
+
+  /* ── overview mind-map (top) ── */
+  .overview-map { text-align:center; padding:10px; overflow-x:auto; }
+
+  /* ── footer ── */
+  .footer { text-align:center; padding:40px 20px; color:var(--muted); font-size:.82em; border-top:1px solid var(--border); margin-top:40px; }
+
+  /* responsive */
+  @media (max-width:640px) {
+    .hero h1 { font-size:1.5em; }
+    .stats { gap:16px; }
+    .info-cards { grid-template-columns:1fr; }
+    .mm-nav { gap:6px; }
+    .mm-node { padding:8px 14px; font-size:.8em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ====== HERO ====== -->
+<div class="hero">
+  <h1>🔐 智能门禁系统 · 嵌入式开发知识闯关</h1>
+  <p>基于 STM32F103 + FreeRTOS 的智能门禁项目 — 从硬件到 RTOS，层层通关</p>
+  <div class="stats">
+    <div class="stat"><div class="num">11</div><div class="label">知识关卡</div></div>
+    <div class="stat"><div class="num">6</div><div class="label">FreeRTOS 任务</div></div>
+    <div class="stat"><div class="num">5</div><div class="label">外设模块</div></div>
+    <div class="stat"><div class="num">3</div><div class="label">通信协议</div></div>
+  </div>
+</div>
+
+<!-- ====== PROGRESS ====== -->
+<div class="progress-wrap" id="progressWrap">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-text" id="progressText">0 / 11 关卡</div>
+</div>
+
+<!-- ====== MIND-MAP NAV ====== -->
+<div class="mm-nav" id="mmNav"></div>
+
+<!-- ====== MAIN CONTENT ====== -->
+<div class="container" id="mainContent"></div>
+
+<div class="footer">
+  智能门禁系统知识图谱 · 基于项目源码逐行解析 · 嵌入式开发面试/求职必备
+</div>
+
+<script>
+// ==============================
+//  DATA — 11 levels
+// ==============================
+const levels = [
+{
+  id:1, title:'项目全景 & 系统架构', tags:['系统架构','硬件拓扑','数据流'],
+  overview:'从上帝视角看懂整个门禁系统：谁和谁连接、数据怎么流动、代码怎么组织。这是你理解后续所有关卡的地图。',
+  sections:[
+    {title:'🎯 这个系统在做什么？', content:`
+      <p>这是一个运行在 <b>STM32F103C8T6</b>（Cortex-M3, 72MHz）上的智能门禁控制器。用户通过 <b>4×3 矩阵键盘</b>输入密码，密码存储在 <b>W25Q128 SPI Flash</b> 中，验证通过后继电器开门，<b>OLED 屏幕</b>显示交互提示，<b>蜂鸣器</b>提供声音反馈。整个软件运行在 <b>FreeRTOS</b> 实时操作系统之上，6 个并发任务协同工作。</p>
+    `},
+    {title:'📐 硬件拓扑图', content:`
+      <div class="mini-map" style="text-align:center;">
+        <svg viewBox="0 0 800 420" width="100%" height="380">
+          <!-- center: MCU -->
+          <rect x="320" y="160" width="160" height="90" rx="12" fill="rgba(56,189,248,.12)" stroke="#38bdf8" stroke-width="2"/>
+          <text x="400" y="200" text-anchor="middle" font-weight="700" fill="#38bdf8" font-size="14">STM32F103C8T6</text>
+          <text x="400" y="222" text-anchor="middle" fill="#94a3b8" font-size="11">Cortex-M3 @ 72MHz</text>
+          <text x="400" y="240" text-anchor="middle" fill="#94a3b8" font-size="10">Flash:64KB RAM:20KB</text>
+          <!-- keyboard -->
+          <rect x="60" y="30" width="140" height="60" rx="8" fill="rgba(251,146,60,.1)" stroke="#fb923c" stroke-width="1.5"/>
+          <text x="130" y="58" text-anchor="middle" fill="#fb923c" font-size="12" font-weight="600">4×3 矩阵键盘</text>
+          <text x="130" y="76" text-anchor="middle" fill="#94a3b8" font-size="10">PB0-PB2 + PB10-PB13</text>
+          <line x1="200" y1="60" x2="320" y2="175" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+          <text x="260" y="100" fill="#64748b" font-size="9">GPIO + EXTI</text>
+          <!-- OLED -->
+          <rect x="60" y="130" width="140" height="60" rx="8" fill="rgba(192,132,252,.1)" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="130" y="158" text-anchor="middle" fill="#c084fc" font-size="12" font-weight="600">0.96" OLED</text>
+          <text x="130" y="176" text-anchor="middle" fill="#94a3b8" font-size="10">SSD1306 @ I2C (PB8/PB9)</text>
+          <line x1="200" y1="160" x2="320" y2="190" stroke="#334155" stroke-width="1.5"/>
+          <text x="260" y="180" fill="#64748b" font-size="9">软件 I2C</text>
+          <!-- W25Q128 -->
+          <rect x="60" y="230" width="140" height="60" rx="8" fill="rgba(74,222,128,.1)" stroke="#4ade80" stroke-width="1.5"/>
+          <text x="130" y="258" text-anchor="middle" fill="#4ade80" font-size="12" font-weight="600">W25Q128 Flash</text>
+          <text x="130" y="276" text-anchor="middle" fill="#94a3b8" font-size="10">16MB @ SPI1 (PA4-PA7)</text>
+          <line x1="200" y1="260" x2="320" y2="210" stroke="#334155" stroke-width="1.5"/>
+          <text x="260" y="240" fill="#64748b" font-size="9">SPI</text>
+          <!-- Lock -->
+          <rect x="60" y="330" width="140" height="55" rx="8" fill="rgba(248,113,113,.1)" stroke="#f87171" stroke-width="1.5"/>
+          <text x="130" y="356" text-anchor="middle" fill="#f87171" font-size="12" font-weight="600">继电器门锁</text>
+          <text x="130" y="374" text-anchor="middle" fill="#94a3b8" font-size="10">PB7 输出控制</text>
+          <line x1="200" y1="355" x2="320" y2="225" stroke="#334155" stroke-width="1.5"/>
+          <text x="260" y="295" fill="#64748b" font-size="9">GPIO Output</text>
+          <!-- Beep -->
+          <rect x="580" y="30" width="140" height="55" rx="8" fill="rgba(250,204,21,.1)" stroke="#facc15" stroke-width="1.5"/>
+          <text x="650" y="56" text-anchor="middle" fill="#facc15" font-size="12" font-weight="600">蜂鸣器</text>
+          <text x="650" y="74" text-anchor="middle" fill="#94a3b8" font-size="10">PC13 输出控制</text>
+          <line x1="480" y1="185" x2="580" y2="57" stroke="#334155" stroke-width="1.5"/>
+          <!-- LED -->
+          <rect x="580" y="130" width="140" height="55" rx="8" fill="rgba(56,189,248,.1)" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="650" y="156" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="600">LED 指示灯</text>
+          <text x="650" y="174" text-anchor="middle" fill="#94a3b8" font-size="10">PB8/PB9 输出控制</text>
+          <line x1="480" y1="200" x2="580" y2="157" stroke="#334155" stroke-width="1.5"/>
+          <!-- UART -->
+          <rect x="580" y="230" width="140" height="55" rx="8" fill="rgba(148,163,184,.2)" stroke="#94a3b8" stroke-width="1.5"/>
+          <text x="650" y="256" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">UART1 调试串口</text>
+          <text x="650" y="274" text-anchor="middle" fill="#94a3b8" font-size="10">115200bps PA9/PA10</text>
+          <line x1="480" y1="215" x2="580" y2="257" stroke="#334155" stroke-width="1.5"/>
+          <text x="530" y="240" fill="#64748b" font-size="9">printf 调试</text>
+          <!-- mark defs -->
+          <defs><marker id="arrowBlue" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#334155"/></marker></defs>
+        </svg>
+      </div>
+    `},
+    {title:'📁 代码目录结构', content:`
+      <div class="info-cards">
+        <div class="info-card"><h4>👤 Users/</h4><p>main.c — 系统入口<br>FreeRTOSConfig.h — RTOS 配置<br>stm32f1xx_it.c — 中断服务</p></div>
+        <div class="info-card"><h4>🔌 Drivers/BSP/</h4><p>keyboard / key / password<br>lock / beep / led / oled<br>w25q128 / freertos_test</p></div>
+        <div class="info-card"><h4>⚙️ Middlewares/</h4><p>FreeRTOS 内核源码<br>tasks / queue / timers<br>event_groups / semphr</p></div>
+        <div class="info-card"><h4>🏗️ Drivers/STM32F1xx_HAL/</h4><p>HAL 硬件抽象层<br>GPIO / SPI / UART<br>RCC / NVIC / EXTI</p></div>
+      </div>
+    `},
+    {title:'🧵 6 个 FreeRTOS 任务一览', content:`
+      <table class="cmp-table">
+        <tr><th>任务名</th><th>优先级</th><th>栈大小</th><th>职责</th><th>通信方式</th></tr>
+        <tr><td>keyboard_task</td><td>1</td><td>128w</td><td>扫描键盘，发送按键消息</td><td>→ password_queue</td></tr>
+        <tr><td>password_task</td><td>1</td><td>256w</td><td>密码逻辑核心（输入/验证/修改/设置）</td><td>← password_queue<br>→ display/beep/lock queue<br>↔ w25q128_mutex<br>↔ system_event_group</td></tr>
+        <tr><td>display_task</td><td>1</td><td>128w</td><td>接收显示命令，驱动 OLED</td><td>← display_queue</td></tr>
+        <tr><td>lock_task</td><td>1</td><td>128w</td><td>控制继电器开关门</td><td>← lock_queue</td></tr>
+        <tr><td>beep_task</td><td>1</td><td>128w</td><td>蜂鸣器短鸣/长鸣</td><td>← beep_queue</td></tr>
+        <tr><td>monitor_task</td><td>2</td><td>128w</td><td>系统事件监控，日志输出</td><td>← system_event_group</td></tr>
+      </table>
+    `},
+    {title:'🌊 数据流图', content:`
+      <div class="mini-map">
+        <svg viewBox="0 0 900 180" width="100%" height="170">
+          <rect x="10" y="50" width="120" height="50" rx="8" fill="rgba(251,146,60,.15)" stroke="#fb923c" stroke-width="1.5"/>
+          <text x="70" y="72" text-anchor="middle" fill="#fb923c" font-size="11" font-weight="600">键盘中断</text>
+          <text x="70" y="88" text-anchor="middle" fill="#94a3b8" font-size="9">EXTI0/1/2/15_10</text>
+          <line x1="130" y1="75" x2="170" y2="75" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+          <rect x="170" y="30" width="140" height="50" rx="8" fill="rgba(56,189,248,.12)" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="240" y="52" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="600">keyboard_task</text>
+          <text x="240" y="68" text-anchor="middle" fill="#94a3b8" font-size="9">按键扫描 & 消抖</text>
+          <line x1="310" y1="55" x2="350" y2="55" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+          <rect x="350" y="55" width="60" height="30" rx="6" fill="rgba(192,132,252,.15)" stroke="#c084fc" stroke-width="1"/>
+          <text x="380" y="74" text-anchor="middle" fill="#c084fc" font-size="9">Queue</text>
+          <line x1="410" y1="70" x2="450" y2="70" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr)"/>
+          <rect x="450" y="4" width="160" height="70" rx="8" fill="rgba(74,222,128,.12)" stroke="#4ade80" stroke-width="2"/>
+          <text x="530" y="28" text-anchor="middle" fill="#4ade80" font-size="12" font-weight="700">password_task</text>
+          <text x="530" y="46" text-anchor="middle" fill="#94a3b8" font-size="9">状态机 (INPUT/MODIFY/SET)</text>
+          <text x="530" y="62" text-anchor="middle" fill="#94a3b8" font-size="9">密码比较 / 存储</text>
+          <line x1="610" y1="30" x2="650" y2="30" stroke="#c084fc" stroke-width="2" marker-end="url(#arr2)"/>
+          <rect x="650" y="15" width="70" height="25" rx="5" fill="rgba(192,132,252,.15)" stroke="#c084fc" stroke-width="1"/>
+          <text x="685" y="32" text-anchor="middle" fill="#c084fc" font-size="8">display_q</text>
+          <line x1="610" y1="55" x2="650" y2="55" stroke="#f87171" stroke-width="2" marker-end="url(#arr3)"/>
+          <rect x="650" y="42" width="70" height="25" rx="5" fill="rgba(248,113,113,.15)" stroke="#f87171" stroke-width="1"/>
+          <text x="685" y="59" text-anchor="middle" fill="#f87171" font-size="8">lock_q</text>
+          <line x1="720" y1="27" x2="760" y2="27" stroke="#c084fc" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <rect x="760" y="12" width="120" height="30" rx="6" fill="rgba(192,132,252,.08)" stroke="#c084fc" stroke-width="1"/>
+          <text x="820" y="31" text-anchor="middle" fill="#c084fc" font-size="9">display_task → OLED</text>
+          <line x1="720" y1="54" x2="760" y2="54" stroke="#f87171" stroke-width="1.5" marker-end="url(#arr3)"/>
+          <rect x="760" y="42" width="120" height="30" rx="6" fill="rgba(248,113,113,.08)" stroke="#f87171" stroke-width="1"/>
+          <text x="820" y="61" text-anchor="middle" fill="#f87171" font-size="9">lock_task → 继电器</text>
+          <line x1="610" y1="70" x2="650" y2="100" stroke="#facc15" stroke-width="2" marker-end="url(#arrY)"/>
+          <rect x="610" y="95" width="80" height="25" rx="5" fill="rgba(250,204,21,.15)" stroke="#facc15" stroke-width="1"/>
+          <text x="650" y="112" text-anchor="middle" fill="#facc15" font-size="8">beep_q</text>
+          <!-- W25Q128 -->
+          <rect x="440" y="100" width="100" height="50" rx="6" fill="rgba(74,222,128,.08)" stroke="#4ade80" stroke-width="1" stroke-dasharray="4,2"/>
+          <text x="490" y="120" text-anchor="middle" fill="#4ade80" font-size="9">W25Q128 SPI Flash</text>
+          <text x="490" y="136" text-anchor="middle" fill="#94a3b8" font-size="8">Mutex 保护</text>
+          <line x1="500" y1="74" x2="500" y2="100" stroke="#4ade80" stroke-width="1" stroke-dasharray="3,2"/>
+          <defs>
+            <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8"/></marker>
+            <marker id="arr2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#c084fc"/></marker>
+            <marker id="arr3" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#f87171"/></marker>
+            <marker id="arrY" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#facc15"/></marker>
+          </defs>
+        </svg>
+      </div>
+    `},
+    {title:'✅ 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：画出你理解中的系统框图</div>
+        <p>拿出一张纸，画出 MCU 和 5 个外设的连接关系，标出每种连接的通信协议。不用画得很精美，关键是理解"谁连着谁"。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:2, title:'STM32F103 硬件基石', tags:['Cortex-M3','时钟树','GPIO','HAL库'],
+  overview:'理解主控芯片的"骨架"——Cortex-M3 内核、72MHz 时钟是怎么配出来的、GPIO 的 8 种模式、HAL 库怎么用。这是所有外设驱动的地基。',
+  sections:[
+    {title:'🧠 Cortex-M3 内核简介', content:`
+      <p>STM32F103C8T6 使用 ARM <b>Cortex-M3</b> 内核，这是 ARM 针对微控制器优化的 32 位处理器核心。</p>
+      <div class="info-cards">
+        <div class="info-card"><h4>⚡ 主频</h4><p>72MHz（最高），本项目使用 PLL 倍频到 72MHz</p></div>
+        <div class="info-card"><h4>💾 存储</h4><p>64KB Flash + 20KB SRAM</p></div>
+        <div class="info-card"><h4>🔢 位宽</h4><p>32 位数据总线，Harvard 架构（指令和数据总线分离）</p></div>
+        <div class="info-card"><h4>🎛️ 中断</h4><p>NVIC 嵌套向量中断控制器，最多 16 个优先级（4 位）</p></div>
+      </div>
+    `},
+    {title:'⏰ 时钟树 — 72MHz 是怎么来的？', content:`
+      <p>代码中 <code>stm32_clock_init(RCC_PLL_MUL9)</code> 这一行完成了时钟配置：</p>
+      <div class="mini-map">
+        <svg viewBox="0 0 700 140" width="100%" height="130">
+          <rect x="20" y="40" width="100" height="40" rx="8" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+          <text x="70" y="56" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="600">外部晶振</text>
+          <text x="70" y="70" text-anchor="middle" fill="#94a3b8" font-size="9">HSE 8MHz</text>
+          <line x1="120" y1="60" x2="160" y2="60" stroke="#334155" stroke-width="2" marker-end="url(#ck)"/>
+          <rect x="160" y="40" width="80" height="40" rx="8" fill="rgba(192,132,252,.1)" stroke="#c084fc"/>
+          <text x="200" y="56" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="600">PLL</text>
+          <text x="200" y="70" text-anchor="middle" fill="#94a3b8" font-size="9">×9 倍频</text>
+          <line x1="240" y1="60" x2="280" y2="60" stroke="#334155" stroke-width="2" marker-end="url(#ck)"/>
+          <rect x="280" y="40" width="100" height="40" rx="8" fill="rgba(74,222,128,.1)" stroke="#4ade80"/>
+          <text x="330" y="56" text-anchor="middle" fill="#4ade80" font-size="10" font-weight="600">SYSCLK</text>
+          <text x="330" y="70" text-anchor="middle" fill="#94a3b8" font-size="9">72MHz</text>
+          <line x1="380" y1="50" x2="420" y2="20" stroke="#334155" stroke-width="1.5"/>
+          <line x1="380" y1="70" x2="420" y2="100" stroke="#334155" stroke-width="1.5"/>
+          <rect x="420" y="5" width="120" height="35" rx="6" fill="rgba(251,146,60,.08)" stroke="#fb923c"/>
+          <text x="480" y="19" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="600">AHB 总线</text>
+          <text x="480" y="32" text-anchor="middle" fill="#94a3b8" font-size="8">HCLK = 72MHz</text>
+          <rect x="420" y="50" width="120" height="35" rx="6" fill="rgba(250,204,21,.08)" stroke="#facc15"/>
+          <text x="480" y="64" text-anchor="middle" fill="#facc15" font-size="9" font-weight="600">APB1 总线</text>
+          <text x="480" y="77" text-anchor="middle" fill="#94a3b8" font-size="8">PCLK1 = 36MHz</text>
+          <rect x="420" y="95" width="120" height="35" rx="6" fill="rgba(248,113,113,.08)" stroke="#f87171"/>
+          <text x="480" y="109" text-anchor="middle" fill="#f87171" font-size="9" font-weight="600">APB2 总线</text>
+          <text x="480" y="122" text-anchor="middle" fill="#94a3b8" font-size="8">PCLK2 = 72MHz</text>
+          <line x1="540" y1="22" x2="580" y2="22" stroke="#334155" stroke-width="1"/>
+          <text x="585" y="25" fill="#94a3b8" font-size="8">GPIO / DMA</text>
+          <line x1="540" y1="67" x2="580" y2="67" stroke="#334155" stroke-width="1"/>
+          <text x="585" y="70" fill="#94a3b8" font-size="8">SPI / I2C / UART / TIM</text>
+          <line x1="540" y1="112" x2="580" y2="112" stroke="#334155" stroke-width="1"/>
+          <text x="585" y="115" fill="#94a3b8" font-size="8">GPIO / SPI1 / USART1</text>
+          <defs><marker id="ck" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#334155"/></marker></defs>
+        </svg>
+      </div>
+      <p>关键点：<b>系统时钟</b>在 <code>FreeRTOSConfig.h</code> 中作为 <code>configCPU_CLOCK_HZ</code> 传入 FreeRTOS，用于所有时间相关计算（tick 定时、延时等）。</p>
+    `},
+    {title:'🔌 GPIO — 最基础也最重要的外设', content:`
+      <p>GPIO（General Purpose Input/Output）是 MCU 和外部世界交互的"手脚"。本项目大量使用 GPIO 的不同模式：</p>
+      <table class="cmp-table">
+        <tr><th>模式</th><th>用途（本项目中的例子）</th><th>对应的 HAL 配置</th></tr>
+        <tr><td><b>推挽输出</b> (PP)</td><td>LED (PB8/PB9)、蜂鸣器 (PC13)、继电器 (PB7)、W25Q128 CS (PA4)</td><td><code>GPIO_MODE_OUTPUT_PP</code></td></tr>
+        <tr><td><b>输入 + 上拉</b></td><td>矩阵键盘行线 (PB0-PB2, PB10)</td><td><code>GPIO_MODE_IT_FALLING</code> + <code>GPIO_PULLUP</code></td></tr>
+        <tr><td><b>输入 + 下拉</b></td><td>矩阵键盘列线 (PB11-PB13)</td><td><code>GPIO_MODE_INPUT</code> + <code>GPIO_PULLDOWN</code></td></tr>
+        <tr><td><b>复用推挽</b> (AF PP)</td><td>SPI1 SCK (PA5) / MOSI (PA7)</td><td><code>GPIO_MODE_AF_PP</code></td></tr>
+      </table>
+      <div class="hint">💡 面试常问：推挽输出 vs 开漏输出有什么区别？什么时候用上拉/下拉？—— 推挽可以主动输出高低电平，开漏只能拉低、需要外部上拉电阻才能输出高电平。I2C 总线通常用开漏。</div>
+    `},
+    {title:'📚 HAL 库编程模式', content:`
+      <p>本项目全部使用 STM32 HAL（硬件抽象层）库。HAL 库的编程模式：</p>
+      <div class="code-block"><pre><span class="cmt">// 1. 定义初始化结构体</span>
+<span class="kw">GPIO_InitTypeDef</span> gpio_initstruct;
+
+<span class="cmt">// 2. 使能时钟</span>
+<span class="fn">__HAL_RCC_GPIOB_CLK_ENABLE</span>();
+
+<span class="cmt">// 3. 填充配置参数</span>
+gpio_initstruct.Pin = <span class="num">GPIO_PIN_7</span>;
+gpio_initstruct.Mode = <span class="num">GPIO_MODE_OUTPUT_PP</span>;
+gpio_initstruct.Pull = <span class="num">GPIO_PULLUP</span>;
+gpio_initstruct.Speed = <span class="num">GPIO_SPEED_FREQ_HIGH</span>;
+
+<span class="cmt">// 4. 调用 HAL 初始化函数</span>
+<span class="fn">HAL_GPIO_Init</span>(GPIOB, &gpio_initstruct);</pre></div>
+      <p>HAL 库的好处：可移植性好，不用直接操作寄存器。代价：代码量稍大，效率略低于寄存器操作。</p>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：找出项目中的所有 GPIO 初始化代码</div>
+        <p>分别在 led.c, beep.c, lock.c, keyboard.c, w25q128.c, oled.c 中找到 GPIO 初始化函数，对比它们使用了哪些不同的 Mode、Pull、Pin。理解为什么要用不同的配置。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:3, title:'UART 串口通信 & printf 调试', tags:['UART','USART','printf重定向','调试手段'],
+  overview:'串口是嵌入式开发者的"眼睛"。理解 UART 协议、波特率、以及如何在 Keil 中重定向 printf 到串口输出调试信息。',
+  sections:[
+    {title:'📡 UART 协议基础', content:`
+      <div class="info-cards">
+        <div class="info-card"><h4>🔌 引脚</h4><p>TX (PA9) — 发送<br>RX (PA10) — 接收<br>最少 2 根线</p></div>
+        <div class="info-card"><h4>⚙️ 参数</h4><p>本项目：115200bps<br>8 数据位 + 1 停止位<br>无校验</p></div>
+        <div class="info-card"><h4>🔄 异步通信</h4><p>不需要时钟线，双方约定好波特率即可通信</p></div>
+        <div class="info-card"><h4>📊 帧格式</h4><p>起始位 | 8bit 数据 | 停止位<br>每个字节约 87μs (@115200)</p></div>
+      </div>
+    `},
+    {title:'🖨️ printf 重定向 — 嵌入式调试利器', content:`
+      <p>标准 C 库的 <code>printf</code> 默认输出到 stdout（屏幕），在嵌入式系统中需要"重定向"到串口。实现方式是改写 <code>fputc</code> / <code>__io_putchar</code> 函数：</p>
+      <div class="code-block"><pre><span class="cmt">// 重定向 fputc，让 printf 输出到 UART1</span>
+<span class="kw">int</span> <span class="fn">fputc</span>(<span class="kw">int</span> ch, FILE *f)
+{
+    <span class="fn">HAL_UART_Transmit</span>(&huart1, (<span class="kw">uint8_t</span>*)&ch, <span class="num">1</span>, <span class="num">0xFFFF</span>);
+    <span class="kw">return</span> ch;
+}</pre></div>
+      <p>本项目在 main.c 中初始化后立即 <code>printf("hello world!\r\n");</code>，后续在 password.c 中大量使用 printf 输出调试信息：</p>
+      <div class="code-block"><pre><span class="fn">printf</span>(<span class="str">"存储密码：%s\r\n"</span>, pwd_read);
+<span class="fn">printf</span>(<span class="str">"按下按键：%c\r\n"</span>, key_value);
+<span class="fn">printf</span>(<span class="str">"监控：密码验证成功\r\n"</span>);</pre></div>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：用串口助手观察输出</div>
+        <p>如果你有硬件：将 USB-TTL 模块接到 PA9/PA10，用串口助手（115200bps）观察系统打印的调试信息。<br>如果没有硬件：在 main.c 中追踪所有 printf 调用的位置，理解每个阶段会输出什么。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:4, title:'矩阵键盘 & EXTI 外部中断', tags:['矩阵键盘','EXTI','NVIC','中断处理','按键消抖'],
+  overview:'理解 4×3 矩阵键盘的行列扫描原理、EXTI 下降沿中断触发、NVIC 优先级配置、软件消抖的实现方式。这是嵌入式输入设备的基础。',
+  sections:[
+    {title:'⌨️ 矩阵键盘原理', content:`
+      <p>4×3 矩阵键盘 = 4 行 × 3 列 = 12 个按键。MCU 用 7 个 GPIO 就能扫描 12 个按键，而不是给每个按键单独一个 GPIO。</p>
+      <div class="mini-map">
+        <svg viewBox="0 0 400 220" width="100%" height="200">
+          <!-- keyboard grid -->
+          <g transform="translate(40,20)">
+            <!-- keys row 1 -->
+            <rect x="0" y="0" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="30" y="27" text-anchor="middle" fill="#fff" font-size="14">1</text>
+            <rect x="70" y="0" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="100" y="27" text-anchor="middle" fill="#fff" font-size="14">2</text>
+            <rect x="140" y="0" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="170" y="27" text-anchor="middle" fill="#fff" font-size="14">3</text>
+            <!-- keys row 2 -->
+            <rect x="0" y="48" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="30" y="75" text-anchor="middle" fill="#fff" font-size="14">4</text>
+            <rect x="70" y="48" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="100" y="75" text-anchor="middle" fill="#fff" font-size="14">5</text>
+            <rect x="140" y="48" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="170" y="75" text-anchor="middle" fill="#fff" font-size="14">6</text>
+            <!-- keys row 3 -->
+            <rect x="0" y="96" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="30" y="123" text-anchor="middle" fill="#fff" font-size="14">7</text>
+            <rect x="70" y="96" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="100" y="123" text-anchor="middle" fill="#fff" font-size="14">8</text>
+            <rect x="140" y="96" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="170" y="123" text-anchor="middle" fill="#fff" font-size="14">9</text>
+            <!-- keys row 4 -->
+            <rect x="0" y="144" width="60" height="40" rx="5" fill="rgba(250,204,21,.1)" stroke="#facc15"/>
+            <text x="30" y="171" text-anchor="middle" fill="#facc15" font-size="14">*</text>
+            <rect x="70" y="144" width="60" height="40" rx="5" fill="rgba(56,189,248,.1)" stroke="#38bdf8"/>
+            <text x="100" y="171" text-anchor="middle" fill="#fff" font-size="14">0</text>
+            <rect x="140" y="144" width="60" height="40" rx="5" fill="rgba(250,204,21,.1)" stroke="#facc15"/>
+            <text x="170" y="171" text-anchor="middle" fill="#facc15" font-size="14">#</text>
+            <!-- row labels -->
+            <text x="-50" y="27" fill="#fb923c" font-size="10">行0 → PB0</text>
+            <text x="-50" y="75" fill="#fb923c" font-size="10">行1 → PB1</text>
+            <text x="-50" y="123" fill="#fb923c" font-size="10">行2 → PB2</text>
+            <text x="-50" y="171" fill="#fb923c" font-size="10">行3 → PB10</text>
+            <!-- col labels -->
+            <text x="20" y="200" fill="#c084fc" font-size="9">列0 PB11</text>
+            <text x="87" y="200" fill="#c084fc" font-size="9">列1 PB12</text>
+            <text x="157" y="200" fill="#c084fc" font-size="9">列2 PB13</text>
+          </g>
+        </svg>
+      </div>
+      <p><b>原理</b>：4 行配置为中断输入（下降沿触发 + 上拉），3 列配置为普通输入（下拉）。按下按键时，对应行的电平被拉低，触发中断 → 在 ISR 中读取列电平确定具体是哪个键。</p>
+    `},
+    {title:'⚡ EXTI 外部中断配置', content:`
+      <p>keyboard.c 中配置了 4 个 EXTI 中断线，对应键盘的 4 行：</p>
+      <div class="code-block"><pre><span class="cmt">// 行引脚：下降沿触发中断 + 上拉</span>
+gpio_initstruct.Pin = <span class="num">GPIO_PIN_0</span> | <span class="num">GPIO_PIN_1</span> | <span class="num">GPIO_PIN_2</span> | <span class="num">GPIO_PIN_10</span>;
+gpio_initstruct.Mode = <span class="num">GPIO_MODE_IT_FALLING</span>;  <span class="cmt">// 下降沿触发</span>
+gpio_initstruct.Pull = <span class="num">GPIO_PULLUP</span>;          <span class="cmt">// 内部上拉</span>
+
+<span class="cmt">// 配置 NVIC 优先级</span>
+<span class="fn">HAL_NVIC_SetPriority</span>(EXTI0_IRQn, <span class="num">3</span>, <span class="num">0</span>);
+<span class="fn">HAL_NVIC_EnableIRQ</span>(EXTI0_IRQn);</pre></div>
+      <p>关键点：4 个中断的优先级都设为 3（低于 FreeRTOS 可管理的中断优先级 5），这样中断 ISR 执行时间短，不影响 RTOS 调度。</p>
+    `},
+    {title:'🔍 中断回调中的按键识别', content:`
+      <div class="code-block"><pre><span class="kw">void</span> <span class="fn">HAL_GPIO_EXTI_Callback</span>(<span class="kw">uint16_t</span> GPIO_Pin)
+{
+    <span class="kw">uint8_t</span> row = <span class="num">0</span>, column = <span class="num">0</span>;
+    <span class="cmt">// 1. 根据触发的中断 pin 确定行号</span>
+    <span class="kw">if</span>(GPIO_Pin == GPIO_PIN_0)      row = <span class="num">0x10</span>;
+    <span class="kw">else if</span>(GPIO_Pin == GPIO_PIN_1) row = <span class="num">0x20</span>;
+    <span class="kw">else if</span>(GPIO_Pin == GPIO_PIN_2) row = <span class="num">0x30</span>;
+    <span class="kw">else if</span>(GPIO_Pin == GPIO_PIN_10)row = <span class="num">0x40</span>;
+    <span class="cmt">// 2. 读取 3 个列引脚电平 → 确定列号</span>
+    <span class="kw">if</span>(<span class="fn">HAL_GPIO_ReadPin</span>(GPIOB, GPIO_PIN_11)) { <span class="fn">delay_ms</span>(<span class="num">10</span>); <span class="cmt">/*消抖*/</span> column=<span class="num">0x01</span>; }
+    <span class="cmt">// ... 类似判断 PB12/PB13 ...</span>
+    <span class="cmt">// 3. 组合行号 + 列号 → 唯一键值</span>
+    key_value = row | column;
+}</pre></div>
+    `},
+    {title:'🎯 消抖处理', content:`
+      <p>机械按键在按下/释放时会产生电平抖动（通常 5-20ms）。本项目使用两种消抖策略：</p>
+      <div class="info-cards">
+        <div class="info-card"><h4>1. 延时消抖</h4><p>中断回调中 <code>delay_ms(10)</code> 等待 10ms 后再读电平，避开抖动期。</p></div>
+        <div class="info-card"><h4>2. 等待释放</h4><p><code>while(HAL_GPIO_ReadPin(...))</code> 阻塞等待按键释放，防止一次按压触发多次。</p></div>
+        <div class="info-card"><h4>3. 返回值消抖</h4><p>keyboard_get_value() 中读取后 <code>delay_ms(400)</code> 防止连击。</p></div>
+      </div>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：追踪一次按键的完整旅程</div>
+        <p>从手指按下"5"键开始，追踪：<br>硬件电平变化 → EXTI 中断触发 → HAL_GPIO_EXTI_Callback 识别按键 → keyboard_get_value 返回 '5' → keyboard_task 收到 '5' → send_msg 发给 password_queue。<br>画一张时序图。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:5, title:'OLED 显示屏 & 软件 I2C', tags:['OLED','SSD1306','I2C协议','字库','中文显示'],
+  overview:'用 GPIO 模拟 I2C 时序驱动 0.96 寸 OLED 屏幕，理解 I2C 起始/停止/ACK 信号、SSD1306 命令集、点阵字体渲染原理、中文显示实现。',
+  sections:[
+    {title:'📺 SSD1306 OLED 简介', content:`
+      <p>0.96 寸 OLED，分辨率 <b>128×64</b> 像素，驱动芯片 SSD1306，通信接口 I2C（地址 0x3C/0x78）。每个像素只有亮/灭两种状态（单色），每 8 个像素组成 1 个字节（1 page），共 8 个 page。</p>
+      <div class="info-cards">
+        <div class="info-card"><h4>📐 分辨率</h4><p>128 列 × 64 行 = 8192 像素<br>内存占用：128×8 = 1024 字节</p></div>
+        <div class="info-card"><h4>📟 组织方式</h4><p>8 个 Page（页），每 Page 8 行<br>列地址 0-127</p></div>
+        <div class="info-card"><h4>🔢 I2C 地址</h4><p>0x78（7 位地址）<br>写命令：0x00<br>写数据：0x40</p></div>
+      </div>
+    `},
+    {title:'🔌 软件模拟 I2C 协议', content:`
+      <p>本项目没有使用 STM32 的硬件 I2C，而是用 GPIO 模拟 I2C 时序（bit-banging），这是嵌入式开发中非常常见的做法。</p>
+      <div class="code-block"><pre><span class="cmt">// I2C 起始信号：SCL 高时，SDA 从高变低</span>
+<span class="kw">void</span> <span class="fn">oled_i2c_start</span>(<span class="kw">void</span>) {
+    <span class="fn">OLED_SCL_SET</span>();   <span class="cmt">// SCL = 1</span>
+    <span class="fn">OLED_SDA_SET</span>();   <span class="cmt">// SDA = 1</span>
+    <span class="fn">OLED_SDA_RESET</span>(); <span class="cmt">// SDA = 0 → 起始条件</span>
+    <span class="fn">OLED_SCL_RESET</span>(); <span class="cmt">// SCL = 0</span>
+}
+
+<span class="cmt">// 写一个字节：MSB 先出，每个 bit 在 SCL 低时切换、SCL 高时采样</span>
+<span class="kw">void</span> <span class="fn">oled_i2c_write_byte</span>(<span class="kw">uint8_t</span> data) {
+    <span class="kw">for</span>(i=<span class="num">0</span>; i&lt;<span class="num">8</span>; i++) {
+        <span class="kw">if</span>(tmp & <span class="num">0x80</span>) <span class="fn">OLED_SDA_SET</span>();
+        <span class="kw">else</span> <span class="fn">OLED_SDA_RESET</span>();
+        tmp &lt;&lt;= <span class="num">1</span>;
+        <span class="fn">OLED_SCL_SET</span>();    <span class="cmt">// 时钟上升沿：从机采样数据</span>
+        <span class="fn">OLED_SCL_RESET</span>();  <span class="cmt">// 时钟下降沿：准备下一位</span>
+    }
+}</pre></div>
+    `},
+    {title:'🔤 字符显示原理', content:`
+      <p>每个字符由点阵字模定义，比如 ASCII 字符 'A' 用 8×16 像素的点阵表示：</p>
+      <div class="code-block"><pre><span class="cmt">// 字体结构（在 font.h 中定义）</span>
+<span class="kw">const</span> <span class="kw">unsigned</span> <span class="kw">char</span> ascii_8X16[][<span class="num">16</span>];  <span class="cmt">// 8x16 ASCII 字库</span>
+<span class="kw">const</span> <span class="kw">unsigned</span> <span class="kw">char</span> ascii_6X12[][<span class="num">12</span>];  <span class="cmt">// 6x12 ASCII 字库</span>
+<span class="kw">const</span> <span class="kw">unsigned</span> <span class="kw">char</span> ascii_12X24[][<span class="num">48</span>]; <span class="cmt">// 12x24 ASCII 字库</span>
+
+<span class="cmt">// 显示一个字符：根据 size 选择字库，逐字节写入 OLED</span>
+<span class="kw">void</span> <span class="fn">oled_show_char</span>(<span class="kw">uint8_t</span> x, <span class="kw">uint8_t</span> y, <span class="kw">uint8_t</span> num, <span class="kw">uint8_t</span> size)</pre></div>
+      <p>中文同理，用 <code>chinese_16x16</code> 等数组存储中文字模（本项目定义了"请输入密码""密码正确""密码错误"等词组的字模）。</p>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：画出 I2C 写一个字节的时序图</div>
+        <p>画出 SCL 和 SDA 的波形：起始信号 → 7 位地址 (0x78) + R/W → ACK → 8 位数据 → ACK → 停止信号。标出每个 bit 在哪根线上什么电平。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:6, title:'SPI 通信 & W25Q128 Flash 存储', tags:['SPI协议','Flash存储','W25Q128','页写入','扇区擦除'],
+  overview:'使用 STM32 硬件 SPI1 驱动 16MB 的 W25Q128 NOR Flash 芯片，理解 SPI 四线制协议、Flash 的扇区擦除和页编程特性、以及为什么密码存储要加互斥锁。',
+  sections:[
+    {title:'📡 SPI 协议基础', content:`
+      <p>SPI（Serial Peripheral Interface）是一种高速全双工同步串行通信协议。</p>
+      <table class="cmp-table">
+        <tr><th>信号线</th><th>方向</th><th>本项目引脚</th><th>说明</th></tr>
+        <tr><td>SCK</td><td>主机→从机</td><td>PA5</td><td>时钟线，主机产生</td></tr>
+        <tr><td>MOSI</td><td>主机→从机</td><td>PA7</td><td>Master Out Slave In</td></tr>
+        <tr><td>MISO</td><td>从机→主机</td><td>PA6</td><td>Master In Slave Out</td></tr>
+        <tr><td>CS (NSS)</td><td>主机→从机</td><td>PA4</td><td>片选，软件控制</td></tr>
+      </table>
+    `},
+    {title:'💾 W25Q128 Flash 特性', content:`
+      <div class="info-cards">
+        <div class="info-card"><h4>📦 容量</h4><p>128Mbit = 16MB<br>256 块 × 16 扇区 × 4KB</p></div>
+        <div class="info-card"><h4>📝 写入粒度</h4><p>页编程：最大 256 字节/页<br>写入前必须先擦除（擦除后为 0xFF）</p></div>
+        <div class="info-card"><h4>🗑️ 擦除粒度</h4><p>扇区擦除：4KB<br>块擦除：64KB<br>全片擦除：16MB</p></div>
+        <div class="info-card"><h4>⏱️ 擦除时间</h4><p>扇区擦除：~150ms<br>写入一页：~3ms</p></div>
+      </div>
+    `},
+    {title:'🔐 密码存储实现', content:`
+      <p>password.c 中密码存储在 W25Q128 的地址 0x000000 处：</p>
+      <div class="code-block"><pre><span class="cmt">// 保存密码：先擦除扇区，再写入新密码</span>
+<span class="kw">void</span> <span class="fn">password_save</span>(<span class="kw">void</span>) {
+    <span class="fn">w25q128_erase_sector</span>(<span class="num">0x000000</span>);          <span class="cmt">// 擦除扇区 0</span>
+    <span class="fn">w25q128_write_page</span>(<span class="num">0x000000</span>, pwd_input, <span class="num">10</span>); <span class="cmt">// 写入最多 10 字节密码</span>
+}
+
+<span class="cmt">// 读取密码</span>
+<span class="fn">w25q128_read_data</span>(<span class="num">0x000000</span>, pwd_read, <span class="num">10</span>);</pre></div>
+      <p><b>为什么用互斥锁？</b> password_task 和 password_init 都可能访问 Flash，如果两个任务同时操作 SPI 总线会冲突。所以使用 <code>w25q128_mutex</code> 互斥信号量保护 Flash 访问临界区。</p>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：理解"写前擦除"</div>
+        <p>为什么 NOR Flash 写入前必须擦除？Flash 的"写"操作只能把 bit 从 1 变成 0，不能从 0 变成 1。擦除操作是把整个扇区全部变回 1（0xFF）。这就解释了为什么 password_save 要先 erase 再 write。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:7, title:'FreeRTOS 入门：任务的创建与调度', tags:['FreeRTOS','任务创建','调度器','优先级','栈管理'],
+  overview:'理解 FreeRTOS 的"灵魂"——任务。什么是任务？怎么创建？调度器怎么决定运行哪个任务？优先级和栈大小怎么设置？这是 RTOS 编程的第一课。',
+  sections:[
+    {title:'🧵 什么是 FreeRTOS 任务？', content:`
+      <p>任务 = 一个永远不会返回的 C 函数 + 独立的栈空间 + 一个优先级。FreeRTOS 调度器在多个任务之间快速切换，让它们看起来像在"同时"运行。</p>
+      <div class="code-block"><pre><span class="cmt">// 任务的标准结构</span>
+<span class="kw">void</span> <span class="fn">keyboard_task</span>(<span class="kw">void</span> *pvParams) {
+    <span class="kw">while</span>(<span class="num">1</span>) {                         <span class="cmt">// 必须是无尽循环!</span>
+        key_value = <span class="fn">keyboard_get_value</span>();
+        <span class="kw">if</span>(key_value != <span class="num">0</span>)
+            <span class="fn">send_msg</span>(password_queue, CMD_KEY_INPUT, key_value);
+        <span class="fn">vTaskDelay</span>(<span class="num">10</span>);              <span class="cmt">// 释放 CPU!</span>
+    }
+}</pre></div>
+    `},
+    {title:'📝 xTaskCreate 参数详解', content:`
+      <table class="cmp-table">
+        <tr><th>参数</th><th>本项目示例</th><th>含义</th></tr>
+        <tr><td>任务函数</td><td><code>password_task</code></td><td>任务入口函数指针</td></tr>
+        <tr><td>任务名</td><td><code>"password_task"</code></td><td>调试用，最多 16 字符</td></tr>
+        <tr><td>栈大小</td><td><code>256</code> (word)</td><td>256×4=1024 字节，password 任务逻辑复杂需要大栈</td></tr>
+        <tr><td>参数</td><td><code>NULL</code></td><td>传给任务函数的 void* 参数</td></tr>
+        <tr><td>优先级</td><td><code>1</code></td><td>0 最低，31 最高（本项目配置 32 级优先级）</td></tr>
+        <tr><td>句柄</td><td><code>&password_task_handle</code></td><td>保存任务句柄，用于后续管理</td></tr>
+      </table>
+    `},
+    {title:'⚙️ 调度器怎么工作？', content:`
+      <p>FreeRTOS 默认使用<b>抢占式调度</b>（configUSE_PREEMPTION=1）+ <b>时间片轮转</b>（configUSE_TIME_SLICING=1）：</p>
+      <ul>
+        <li><b>抢占</b>：高优先级任务就绪时，立即抢占低优先级任务</li>
+        <li><b>时间片</b>：同优先级任务轮流执行（每个 tick = 1ms 切换一次）</li>
+        <li><b>阻塞</b>：任务调用 vTaskDelay 或等待队列/信号量时，主动让出 CPU</li>
+      </ul>
+      <p>本项目 6 个任务中 5 个优先级为 1，monitor_task 优先级为 2（最高），确保系统事件能被及时监控。</p>
+    `},
+    {title:'📊 任务栈 — 容易踩的坑', content:`
+      <div class="hint">⚠️ 栈溢出是嵌入式 RTOS 最常见的 bug！本项目 password_task 栈 256 word (1024 bytes) 是其他任务的 2 倍，因为它有大量局部变量（pwd_temp[10]、rcv_msg 等）和函数调用嵌套。如果栈太小，会出现莫名其妙的死机或数据错乱。</div>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：手写出 xTaskCreate 的每个参数</div>
+        <p>不看书，默写 xTaskCreate 的函数原型和 6 个参数的含义。然后解释为什么 password_task 的栈比其他任务大。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:8, title:'FreeRTOS 队列：任务间的"消息管道"', tags:['队列','xQueueSend','xQueueReceive','消息传递','阻塞等待'],
+  overview:'队列是 FreeRTOS 中最常用的 IPC（进程间通信）机制。本项目用 4 个队列连接 6 个任务，形成完整的数据传递链。理解队列的创建、发送、接收和阻塞机制。',
+  sections:[
+    {title:'📬 本项目中的 4 个队列', content:`
+      <div class="mini-map">
+        <svg viewBox="0 0 800 300" width="100%" height="280">
+          <!-- keyboard_task -->
+          <rect x="20" y="20" width="130" height="50" rx="8" fill="rgba(251,146,60,.15)" stroke="#fb923c"/>
+          <text x="85" y="42" text-anchor="middle" fill="#fb923c" font-size="11" font-weight="600">keyboard_task</text>
+          <text x="85" y="58" text-anchor="middle" fill="#94a3b8" font-size="9">获取按键值</text>
+          <!-- password_queue -->
+          <rect x="200" y="28" width="130" height="35" rx="6" fill="rgba(192,132,252,.2)" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="265" y="50" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="600">password_queue</text>
+          <line x1="150" y1="45" x2="200" y2="45" stroke="#c084fc" stroke-width="2" marker-end="url(#q1)"/>
+          <text x="175" y="38" fill="#94a3b8" font-size="8">CMD_KEY_INPUT</text>
+          <!-- password_task -->
+          <rect x="370" y="15" width="140" height="60" rx="8" fill="rgba(74,222,128,.15)" stroke="#4ade80"/>
+          <text x="440" y="38" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="600">password_task</text>
+          <text x="440" y="55" text-anchor="middle" fill="#94a3b8" font-size="9">密码状态机核心</text>
+          <line x1="330" y1="45" x2="370" y2="45" stroke="#c084fc" stroke-width="2" marker-end="url(#q2)"/>
+          <!-- 3 output queues -->
+          <rect x="540" y="5" width="100" height="28" rx="5" fill="rgba(192,132,252,.15)" stroke="#c084fc"/>
+          <text x="590" y="23" text-anchor="middle" fill="#c084fc" font-size="9">display_queue</text>
+          <rect x="540" y="40" width="100" height="28" rx="5" fill="rgba(248,113,113,.15)" stroke="#f87171"/>
+          <text x="590" y="58" text-anchor="middle" fill="#f87171" font-size="9">lock_queue</text>
+          <rect x="540" y="75" width="100" height="28" rx="5" fill="rgba(250,204,21,.15)" stroke="#facc15"/>
+          <text x="590" y="93" text-anchor="middle" fill="#facc15" font-size="9">beep_queue</text>
+          <line x1="510" y1="35" x2="540" y2="19" stroke="#c084fc" stroke-width="1.5" marker-end="url(#qp)"/>
+          <line x1="510" y1="50" x2="540" y2="54" stroke="#f87171" stroke-width="1.5" marker-end="url(#qr)"/>
+          <line x1="510" y1="65" x2="540" y2="89" stroke="#facc15" stroke-width="1.5" marker-end="url(#qy)"/>
+          <!-- receiving tasks -->
+          <rect x="680" y="0" width="100" height="33" rx="6" fill="rgba(192,132,252,.08)" stroke="#c084fc" stroke-width="1"/>
+          <text x="730" y="13" text-anchor="middle" fill="#c084fc" font-size="9">display_task</text>
+          <text x="730" y="27" text-anchor="middle" fill="#94a3b8" font-size="8">→ OLED</text>
+          <rect x="680" y="38" width="100" height="33" rx="6" fill="rgba(248,113,113,.08)" stroke="#f87171" stroke-width="1"/>
+          <text x="730" y="51" text-anchor="middle" fill="#f87171" font-size="9">lock_task</text>
+          <text x="730" y="65" text-anchor="middle" fill="#94a3b8" font-size="8">→ 继电器</text>
+          <rect x="680" y="76" width="100" height="33" rx="6" fill="rgba(250,204,21,.08)" stroke="#facc15" stroke-width="1"/>
+          <text x="730" y="89" text-anchor="middle" fill="#facc15" font-size="9">beep_task</text>
+          <text x="730" y="103" text-anchor="middle" fill="#94a3b8" font-size="8">→ 蜂鸣器</text>
+          <line x1="640" y1="16" x2="680" y2="16" stroke="#c084fc" stroke-width="1"/>
+          <line x1="640" y1="54" x2="680" y2="54" stroke="#f87171" stroke-width="1"/>
+          <line x1="640" y1="89" x2="680" y2="92" stroke="#facc15" stroke-width="1"/>
+          <!-- Event Group -->
+          <rect x="380" y="110" width="100" height="30" rx="5" fill="rgba(192,132,252,.2)" stroke="#c084fc" stroke-width="1"/>
+          <text x="430" y="129" text-anchor="middle" fill="#c084fc" font-size="9">event_group</text>
+          <line x1="440" y1="75" x2="430" y2="110" stroke="#c084fc" stroke-width="1" stroke-dasharray="3,2"/>
+          <rect x="520" y="110" width="100" height="30" rx="6" fill="rgba(192,132,252,.08)" stroke="#c084fc" stroke-width="1"/>
+          <text x="570" y="129" text-anchor="middle" fill="#c084fc" font-size="9">monitor_task</text>
+          <line x1="480" y1="125" x2="520" y2="125" stroke="#c084fc" stroke-width="1"/>
+          <defs>
+            <marker id="q1" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#c084fc"/></marker>
+            <marker id="q2" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#c084fc"/></marker>
+            <marker id="qp" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#c084fc"/></marker>
+            <marker id="qr" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#f87171"/></marker>
+            <marker id="qy" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="#facc15"/></marker>
+          </defs>
+        </svg>
+      </div>
+    `},
+    {title:'📨 队列的核心 API', content:`
+      <div class="code-block"><pre><span class="cmt">// 1. 创建队列 — 10 个槽位，每个槽位 sizeof(system_msg_t) 字节</span>
+password_queue = <span class="fn">xQueueCreate</span>(<span class="num">10</span>, <span class="kw">sizeof</span>(system_msg_t));
+
+<span class="cmt">// 2. 发送消息 — 如果队列满了就无限等待（portMAX_DELAY）</span>
+<span class="fn">xQueueSend</span>(password_queue, &msg, portMAX_DELAY);
+
+<span class="cmt">// 3. 接收消息 — 如果队列空了就无限等待（阻塞）</span>
+<span class="kw">if</span>(<span class="fn">xQueueReceive</span>(password_queue, &rcv_msg, portMAX_DELAY) == pdPASS) {
+    <span class="cmt">// 处理收到的消息</span>
+}</pre></div>
+      <div class="hint">💡 portMAX_DELAY 意味着：如果队列满/空，任务会进入 Blocked 状态，让出 CPU，直到队列状态改变。这就是 RTOS 高效的原因 —— 不空转轮询，而是精准等待事件。</div>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：追踪一条消息的完整路径</div>
+        <p>以"密码正确→开门"为例：password_task 检测到密码正确 → send_msg(lock_queue, CMD_LOCK_OPEN, 0) → lock_task 的 xQueueReceive 收到消息 → lock_on()。画出这个过程中队列的状态变化。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:9, title:'FreeRTOS 同步机制：信号量 & 事件组 & 定时器', tags:['互斥锁','事件组','软件定时器','同步','EventGroup'],
+  overview:'除了队列，FreeRTOS 还提供信号量（互斥锁）、事件标志组、软件定时器等同步机制。理解它们的适用场景和区别，是 RTOS 进阶的关键。',
+  sections:[
+    {title:'🔒 互斥锁 (Mutex) — 保护共享资源', content:`
+      <p>当多个任务需要访问同一个硬件资源（如 W25Q128 Flash），必须用互斥锁防止并发冲突：</p>
+      <div class="code-block"><pre><span class="cmt">// 创建互斥锁</span>
+w25q128_mutex = <span class="fn">xSemaphoreCreateMutex</span>();
+
+<span class="cmt">// 在 password_task 中访问 Flash 前获取锁</span>
+<span class="kw">if</span>(<span class="fn">xSemaphoreTake</span>(w25q128_mutex, portMAX_DELAY) == pdTRUE) {
+    <span class="fn">w25q128_read_data</span>(<span class="num">0x000000</span>, pwd_temp, <span class="num">10</span>);  <span class="cmt">// 临界区</span>
+    <span class="fn">xSemaphoreGive</span>(w25q128_mutex);       <span class="cmt">// 释放锁</span>
+}</pre></div>
+      <p><b>互斥锁 vs 普通信号量</b>：互斥锁有优先级继承机制（防止优先级反转），普通二值信号量没有。</p>
+    `},
+    {title:'🏴 事件标志组 — 一对多通知', content:`
+      <p>事件组让一个任务可以同时等待多个事件，monitor_task 就是典型应用：</p>
+      <div class="code-block"><pre><span class="cmt">// 定义 3 个事件位</span>
+<span class="kw">#define</span> EVENT_PWD_CORRECT  (<span class="num">1 &lt;&lt; 0</span>)
+<span class="kw">#define</span> EVENT_PWD_WRONG    (<span class="num">1 &lt;&lt; 1</span>)
+<span class="kw">#define</span> EVENT_ALARM        (<span class="num">1 &lt;&lt; 2</span>)
+
+<span class="cmt">// password_task 中：密码正确时设置事件位</span>
+<span class="fn">xEventGroupSetBits</span>(system_event_group, EVENT_PWD_CORRECT);
+
+<span class="cmt">// monitor_task 中：等待任意事件发生</span>
+event_bits = <span class="fn">xEventGroupWaitBits</span>(
+    system_event_group,
+    EVENT_PWD_CORRECT | EVENT_PWD_WRONG | EVENT_ALARM,
+    pdTRUE,          <span class="cmt">// 退出时清除事件位</span>
+    pdFALSE,         <span class="cmt">// 等待任意一个事件（OR 逻辑）</span>
+    portMAX_DELAY);  <span class="cmt">// 无限等待</span></pre></div>
+    `},
+    {title:'⏱️ 软件定时器 — 自动关门', content:`
+      <p>本项目用软件定时器实现"开门 1 秒后自动关门"：</p>
+      <div class="code-block"><pre><span class="cmt">// 创建单次定时器（1 秒 = 1000 ticks）</span>
+auto_lock_timer = <span class="fn">xTimerCreate</span>(
+    <span class="str">"auto_lock_timer"</span>,                 <span class="cmt">// 定时器名</span>
+    <span class="num">1000</span>,                               <span class="cmt">// 周期 1000 ticks = 1 秒</span>
+    pdFALSE,                             <span class="cmt">// 单次触发（不自动重载）</span>
+    NULL,                                <span class="cmt">// 定时器 ID</span>
+    auto_lock_timer_callback);           <span class="cmt">// 回调函数</span>
+
+<span class="cmt">// 密码正确开门后启动定时器</span>
+<span class="fn">xTimerStart</span>(auto_lock_timer, <span class="num">0</span>);
+
+<span class="cmt">// 1 秒后回调自动关门</span>
+<span class="kw">void</span> <span class="fn">auto_lock_timer_callback</span>(TimerHandle_t xTimer) {
+    <span class="kw">if</span>(door_opened) {
+        <span class="fn">send_msg</span>(lock_queue, CMD_LOCK_CLOSE, <span class="num">0</span>);  <span class="cmt">// 发送关门命令</span>
+        door_opened = <span class="num">0</span>;
+    }
+}</pre></div>
+    `},
+    {title:'📊 三种 IPC 机制对比', content:`
+      <table class="cmp-table">
+        <tr><th>机制</th><th>用途</th><th>数据传递</th><th>同步方式</th><th>本项目使用场景</th></tr>
+        <tr><td><b>队列</b></td><td>任务间传递消息</td><td>✅ 可携带数据</td><td>生产者-消费者</td><td>按键消息、显示命令、开门/蜂鸣命令</td></tr>
+        <tr><td><b>互斥锁</b></td><td>保护共享资源</td><td>❌ 不传数据</td><td>互斥访问</td><td>W25Q128 Flash 访问</td></tr>
+        <tr><td><b>事件组</b></td><td>广播事件通知</td><td>❌ 只传标志位</td><td>一对多</td><td>密码正确/错误/报警事件 → monitor_task</td></tr>
+        <tr><td><b>软件定时器</b></td><td>延时/周期操作</td><td>❌ 不传数据</td><td>时间触发</td><td>开门 1 秒后自动关门</td></tr>
+      </table>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：设计一个新的 IPC 场景</div>
+        <p>如果要添加一个"远程开锁"功能（通过串口命令远程开门），你会用哪种 IPC 机制？为什么？画出新增的数据流。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:10, title:'应用层：密码管理状态机', tags:['状态机','密码管理','业务逻辑','防暴力破解'],
+  overview:'理解门禁系统最核心的应用逻辑——密码的初始化、输入、验证、修改流程，以及 3 次错误报警的安全机制。状态机是嵌入式应用层编程的核心设计模式。',
+  sections:[
+    {title:'🔄 三状态密码管理状态机', content:`
+      <div class="mini-map">
+        <svg viewBox="0 0 750 280" width="100%" height="260">
+          <!-- INPUT_MODE -->
+          <rect x="50" y="60" width="160" height="70" rx="10" fill="rgba(56,189,248,.12)" stroke="#38bdf8" stroke-width="2.5"/>
+          <text x="130" y="85" text-anchor="middle" fill="#38bdf8" font-size="14" font-weight="700">INPUT_MODE</text>
+          <text x="130" y="105" text-anchor="middle" fill="#94a3b8" font-size="10">输入密码验证 / 等待开锁</text>
+          <!-- MODIFY_MODE -->
+          <rect x="310" y="10" width="160" height="70" rx="10" fill="rgba(251,146,60,.12)" stroke="#fb923c" stroke-width="2.5"/>
+          <text x="390" y="35" text-anchor="middle" fill="#fb923c" font-size="14" font-weight="700">MODIFY_MODE</text>
+          <text x="390" y="55" text-anchor="middle" fill="#94a3b8" font-size="10">输入旧密码 / 验证通过</text>
+          <!-- SET_MODE -->
+          <rect x="310" y="130" width="160" height="70" rx="10" fill="rgba(74,222,128,.12)" stroke="#4ade80" stroke-width="2.5"/>
+          <text x="390" y="155" text-anchor="middle" fill="#4ade80" font-size="14" font-weight="700">SET_MODE</text>
+          <text x="390" y="175" text-anchor="middle" fill="#94a3b8" font-size="10">输入新密码 / 保存到 Flash</text>
+          <!-- transitions -->
+          <line x1="210" y1="95" x2="310" y2="45" stroke="#fb923c" stroke-width="2" marker-end="url(#st)"/>
+          <text x="235" y="60" fill="#fb923c" font-size="9">按下 * 键</text>
+          <line x1="390" y1="80" x2="390" y2="130" stroke="#4ade80" stroke-width="2" marker-end="url(#sg)"/>
+          <text x="405" y="110" fill="#4ade80" font-size="9">旧密码正确</text>
+          <line x1="470" y1="95" x2="560" y2="95" stroke="#fb923c" stroke-width="2" marker-end="url(#sr)"/>
+          <text x="485" y="85" fill="#fb923c" font-size="9">旧密码错误</text>
+          <line x1="310" y1="165" x2="210" y2="110" stroke="#38bdf8" stroke-width="2" marker-end="url(#sb)"/>
+          <text x="240" y="150" fill="#38bdf8" font-size="9">新密码保存成功</text>
+          <!-- WRONG PATH -->
+          <rect x="560" y="60" width="160" height="70" rx="10" fill="rgba(248,113,113,.12)" stroke="#f87171" stroke-width="1.5"/>
+          <text x="640" y="82" text-anchor="middle" fill="#f87171" font-size="12" font-weight="600">密码错误处理</text>
+          <text x="640" y="100" text-anchor="middle" fill="#94a3b8" font-size="9">try_times++</text>
+          <text x="640" y="116" text-anchor="middle" fill="#94a3b8" font-size="9">≥3 → 蜂鸣器长鸣报警</text>
+          <defs>
+            <marker id="st" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#fb923c"/></marker>
+            <marker id="sg" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4ade80"/></marker>
+            <marker id="sr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#fb923c"/></marker>
+            <marker id="sb" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8"/></marker>
+          </defs>
+        </svg>
+      </div>
+    `},
+    {title:'🔐 密码处理全流程', content:`
+      <table class="cmp-table">
+        <tr><th>阶段</th><th>触发条件</th><th>处理逻辑</th><th>OLED 显示</th></tr>
+        <tr><td><b>1. 上电检查</b></td><td>系统启动</td><td>读取 Flash，判断是否有密码（空/0xFF = 无）</td><td>无密码 → "请设置密码"<br>有密码 → "请输入密码"</td></tr>
+        <tr><td><b>2. 首次设置</b></td><td>Flash 为空</td><td>进入 SET_MODE，用户输入密码 + # 确认 → 保存</td><td>"请设置密码" → "密码已修改"</td></tr>
+        <tr><td><b>3. 日常验证</b></td><td>用户输入密码 + #</td><td>与 Flash 中密码比较 → 正确开门 / 错误计数</td><td>"密码正确" → 开门<br>"密码错误" → 重试</td></tr>
+        <tr><td><b>4. 修改密码</b></td><td>用户按 * 键</td><td>进入 MODIFY_MODE → 验证旧密码 → 输入新密码 → 保存</td><td>"请输入旧密码"→"请输入新密码"→"密码已修改"</td></tr>
+        <tr><td><b>5. 防暴力破解</b></td><td>连续 3 次错误</td><td>蜂鸣器长鸣 2 秒，try_times 清零</td><td>显示"密码错误"</td></tr>
+      </table>
+    `},
+    {title:'🎮 关卡任务', content:`
+      <div class="task-box">
+        <div class="task-title">🎮 任务：补充状态机</div>
+        <p>如果要增加"管理员密码"功能（管理员密码可以绕过普通密码直接开锁），需要增加几个状态？画出新的状态转移图。</p>
+      </div>
+    `}
+  ]
+},
+{
+  id:11, title:'综合闯关：系统启动全流程追踪', tags:['综合','启动流程','端到端','面试复盘'],
+  overview:'将前 10 关的知识串联起来，完整追踪系统从"上电"到"输入密码开门"的全流程。这是嵌入式面试中最常被问到的"端到端"问题。',
+  sections:[
+    {title:'🚀 从 main() 到开门：完整时序', content:`
+      <div class="mini-map">
+        <svg viewBox="0 0 800 500" width="100%" height="460">
+          <!-- vertical timeline -->
+          <line x1="60" y1="30" x2="60" y2="470" stroke="#334155" stroke-width="2" stroke-dasharray="4,3"/>
+          <!-- Stage 1 -->
+          <circle cx="60" cy="40" r="8" fill="#38bdf8"/><text x="85" y="36" fill="#38bdf8" font-size="12" font-weight="600">1. 硬件初始化</text>
+          <text x="85" y="54" fill="#94a3b8" font-size="10">HAL_Init() → 时钟 72MHz → delay_init → led/beep/keyboard/lock/oled/password_init</text>
+          <!-- Stage 2 -->
+          <circle cx="60" cy="105" r="8" fill="#c084fc"/><text x="85" y="101" fill="#c084fc" font-size="12" font-weight="600">2. FreeRTOS 初始化</text>
+          <text x="85" y="119" fill="#94a3b8" font-size="10">freertos_test(): 创建 4 个队列 + 互斥锁 + 事件组 + 定时器 + 6 个任务</text>
+          <!-- Stage 3 -->
+          <circle cx="60" cy="170" r="8" fill="#4ade80"/><text x="85" y="166" fill="#4ade80" font-size="12" font-weight="600">3. 调度器启动</text>
+          <text x="85" y="184" fill="#94a3b8" font-size="10">vTaskStartScheduler() → 选择最高优先级就绪任务 (monitor_task) → 然后执行各任务</text>
+          <!-- Stage 4 -->
+          <circle cx="60" cy="235" r="8" fill="#fb923c"/><text x="85" y="231" fill="#fb923c" font-size="12" font-weight="600">4. 密码检查 & 显示</text>
+          <text x="85" y="249" fill="#94a3b8" font-size="10">password_task 读 Flash → 判断模式 → 发送显示命令 → display_task 更新 OLED</text>
+          <!-- Stage 5 -->
+          <circle cx="60" cy="300" r="8" fill="#facc15"/><text x="85" y="296" fill="#facc15" font-size="12" font-weight="600">5. 等待用户输入</text>
+          <text x="85" y="314" fill="#94a3b8" font-size="10">所有任务进入阻塞态 (等队列/等事件) → 系统几乎零 CPU 占用 → 等待键盘中断</text>
+          <!-- Stage 6 -->
+          <circle cx="60" cy="365" r="8" fill="#f87171"/><text x="85" y="361" fill="#f87171" font-size="12" font-weight="600">6. 按键触发 → 消息流转</text>
+          <text x="85" y="379" fill="#94a3b8" font-size="10">EXTI 中断 → keyboard_get_value → send_msg(password_queue) → password_task 处理</text>
+          <!-- Stage 7 -->
+          <circle cx="60" cy="430" r="8" fill="#38bdf8"/><text x="85" y="426" fill="#38bdf8" font-size="12" font-weight="600">7. 密码正确 → 开门 & 监控</text>
+          <text x="85" y="444" fill="#94a3b8" font-size="10">send_msg(lock_queue,OPEN) → lock_on → xTimerStart → 事件组通知 monitor_task</text>
+          <text x="85" y="460" fill="#94a3b8" font-size="10">1 秒后 → 定时器回调 → send_msg(lock_queue,CLOSE) → lock_off</text>
+        </svg>
+      </div>
+    `},
+    {title:'📋 面试常见问题', content:`
+      <div class="info-cards">
+        <div class="info-card"><h4>❓ FreeRTOS 调度器启动后还回 main() 吗？</h4><p>不会。vTaskStartScheduler() 永远不会返回（除非内存不足创建空闲任务失败）。main() 中它后面的代码永远不会执行。</p></div>
+        <div class="info-card"><h4>❓ 为什么中断中不能调用 vTaskDelay？</h4><p>vTaskDelay 会让任务进入阻塞态，但 ISR 不是任务、没有"阻塞"概念。ISR 中只能用 portYIELD_FROM_ISR 等 ISR 专用 API。</p></div>
+        <div class="info-card"><h4>❓ 如果不用 FreeRTOS 怎么实现？</h4><p>需要用超级循环（while(1) + 状态机）+ 中断来模拟多任务。代码会变得难以维护，CPU 空转轮询浪费功耗。</p></div>
+        <div class="info-card"><h4>❓ 密码存储安全吗？</h4><p>本项目是明文存储（学习用）。实际产品应考虑：Flash 加密、防读出保护（RDP）、密码哈希存储等安全措施。</p></div>
+      </div>
+    `},
+    {title:'🏆 能力总结 — 这个项目要求你掌握什么', content:`
+      <table class="cmp-table">
+        <tr><th>能力维度</th><th>具体技能</th><th>熟练度要求</th></tr>
+        <tr><td><b>MCU 裸机编程</b></td><td>GPIO / EXTI / NVIC / 时钟配置 / HAL 库</td><td>熟练：能独立配置任何外设</td></tr>
+        <tr><td><b>通信协议</b></td><td>UART (printf 调试) / I2C (OLED) / SPI (Flash)</td><td>理解时序：能手写 bit-banging</td></tr>
+        <tr><td><b>RTOS</b></td><td>任务创建/调度/优先级/栈管理</td><td>核心：能设计多任务架构</td></tr>
+        <tr><td><b>RTOS IPC</b></td><td>队列 / 互斥锁 / 事件组 / 软件定时器</td><td>熟练：知道每种机制的适用场景</td></tr>
+        <tr><td><b>显示驱动</b></td><td>OLED SSD1306 / 字库渲染 / 中文显示</td><td>理解原理：能移植到其他屏幕</td></tr>
+        <tr><td><b>存储</b></td><td>SPI Flash 读写擦除 / 参数持久化</td><td>理解特性：写前擦除、互斥保护</td></tr>
+        <tr><td><b>应用设计</b></td><td>状态机 / 防抖 / 安全机制 / 产品逻辑</td><td>独立设计：能从需求推导状态机</td></tr>
+        <tr><td><b>调试</b></td><td>printf 串口调试 / 逻辑分析 / 代码追踪</td><td>必备：没有调试手段就无法开发</td></tr>
+      </table>
+    `},
+    {title:'🎮 终极任务', content:`
+      <div class="task-box">
+        <div class="task-title">🏆 终极任务：不看书，画出系统全貌</div>
+        <p>在一张 A4 纸上画出：<br>
+        1. 硬件拓扑图（MCU + 5 外设 + 通信协议）<br>
+        2. 6 个任务的框图 + 4 个队列 + 事件组 + 定时器<br>
+        3. 密码状态机的 3 状态 + 转移条件<br>
+        4. 从"上电"到"开门"的 7 步时序<br><br>
+        画完之后，你就是这个项目的主人。</p>
+      </div>
+    `}
+  ]
+}
+];
+
+// ==============================
+//  RENDER
+// ==============================
+let openLevels = new Set();
+let completedLevels = new Set();
+
+function toggleLevel(id) {
+  if (openLevels.has(id)) openLevels.delete(id);
+  else openLevels.add(id);
+  completedLevels.add(id); // viewing counts as completing
+  renderAll();
+}
+
+function renderAll() {
+  const total = levels.length;
+  const done = completedLevels.size;
+  document.getElementById('progressFill').style.width = (done/total*100)+'%';
+  document.getElementById('progressText').textContent = done+' / '+total+' 关卡';
+
+  // nav
+  let navHTML = '';
+  levels.forEach(l => {
+    let cls = 'mm-node';
+    if (completedLevels.has(l.id)) cls += ' done';
+    if (openLevels.has(l.id)) cls += ' active';
+    navHTML += '<span class="'+cls+'" onclick="toggleLevel('+l.id+')">L'+l.id+': '+l.title.split('&')[0].trim()+'</span>';
+  });
+  document.getElementById('mmNav').innerHTML = navHTML;
+
+  // content
+  let html = '';
+  levels.forEach(l => {
+    let cls = 'level';
+    if (openLevels.has(l.id)) cls += ' open';
+    cls += ' unlocked';
+    html += '<div class="'+cls+'" id="level'+l.id+'">';
+    html += '<div class="level-header" onclick="toggleLevel('+l.id+')">';
+    html += '<div class="level-num">L'+l.id+'</div>';
+    html += '<div class="level-info"><h2>'+l.title+'</h2>';
+    html += '<div class="tags">'+l.tags.map(t=>'<span class="tag">'+t+'</span>').join('')+'</div></div>';
+    html += '<div class="level-toggle">▼</div></div>';
+    html += '<div class="level-body">';
+    html += '<p style="margin-bottom:18px;color:var(--muted);font-size:.95em;">📖 '+l.overview+'</p>';
+    l.sections.forEach(s => {
+      html += '<div class="section"><h3>'+s.title+'</h3>'+s.content+'</div>';
+    });
+    html += '</div></div>';
+  });
+  document.getElementById('mainContent').innerHTML = html;
+}
+
+// init: open level 1
+openLevels.add(1);
+completedLevels.add(1);
+renderAll();
+</script>
+</body>
+</html>

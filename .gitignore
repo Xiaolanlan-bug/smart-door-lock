@@ -1,0 +1,31 @@
+# Keil MDK build outputs
+*.o
+*.d
+*.crf
+*.lnp
+*.axf
+*.hex
+*.bin
+*.elf
+*.htm
+*.dep
+*.iex
+*.lst
+*.map
+*.bak
+*.ddl
+*.uvguix.*
+*.scvd
+*.uvoptx
+JLinkLog.txt
+JLink*
+
+# Output directory
+Output/
+
+# Claude Code
+.claude/
+
+# Windows
+Thumbs.db
+Desktop.ini
